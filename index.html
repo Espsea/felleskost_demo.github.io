@@ -1,0 +1,1537 @@
+<!doctype html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Felleskost Visualizer</title>
+
+  <!-- Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#ffffff;
+      --text:#0f172a;
+      --muted:#475569;
+      --muted2:#64748b;
+      --border:#e5e7eb;
+      --soft:#f8fafc;
+      --accent:#3b82f6;
+      --shadow:0 10px 30px rgba(15,23,42,0.06);
+      --shadow2:0 3px 14px rgba(15,23,42,0.06);
+      --radius:14px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+      background:var(--bg);
+      color:var(--text);
+    }
+
+    /* Topbar */
+    .topbar{
+      position:sticky;
+      top:0;
+      z-index:50;
+      background:rgba(255,255,255,0.92);
+      backdrop-filter: blur(10px);
+      border-bottom:1px solid var(--border);
+    }
+    .topbar-inner{
+      max-width:1160px;
+      margin:0 auto;
+      padding:14px 18px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:14px;
+    }
+    .logo{
+      font-weight:800;
+      letter-spacing:-0.02em;
+      display:flex;
+      align-items:center;
+      gap:10px;
+      user-select:none;
+      font-size:16px;
+    }
+    .mark{
+      width:28px;height:28px;border-radius:10px;
+      background: linear-gradient(135deg, #e2e8f0 0%, #dbeafe 45%, #e2e8f0 100%);
+      border:1px solid var(--border);
+      box-shadow:var(--shadow2);
+    }
+    .tabs{display:flex; gap:18px; align-items:center;}
+    .tabbtn{
+      position:relative;
+      border:0;
+      background:transparent;
+      padding:10px 2px;
+      font-weight:700;
+      color:var(--muted);
+      cursor:pointer;
+      transition:color .2s ease;
+    }
+    .tabbtn:hover{color:var(--text)}
+    .tabbtn.active{color:var(--text)}
+    .tabbtn.active::after{
+      content:"";
+      position:absolute;
+      left:0; right:0; bottom:-14px;
+      height:2px;
+      background:rgba(59,130,246,0.60);
+      border-radius:2px;
+    }
+
+    /* Layout */
+    .wrap{
+      max-width:1160px;
+      margin:0 auto;
+      padding:22px 18px 64px;
+    }
+    .view{
+      opacity:0;
+      transform:translateY(6px);
+      pointer-events:none;
+      transition:opacity .28s ease, transform .28s ease;
+      display:none;
+    }
+    .view.active{
+      display:block;
+      opacity:1;
+      transform:translateY(0);
+      pointer-events:auto;
+    }
+
+    /* Cards */
+    .card{
+      background:#fff;
+      border:1px solid var(--border);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow2);
+      padding:16px;
+    }
+    .card.soft{
+      background:linear-gradient(180deg,#ffffff 0%, #fbfdff 100%);
+    }
+    .divider{height:1px;background:var(--border);margin:14px 0;}
+    .section-title{
+      font-size:12px;
+      color:var(--muted2);
+      font-weight:800;
+      letter-spacing:0.02em;
+      text-transform:uppercase;
+      margin:16px 0 10px;
+    }
+    .help{
+      font-size:12px;
+      color:var(--muted2);
+      line-height:1.35;
+      font-weight:600;
+      margin-top:6px;
+    }
+
+    /* Inputs */
+    label{
+      font-size:12px;
+      color:var(--muted2);
+      font-weight:700;
+    }
+    input[type="text"], input[type="number"]{
+      width:100%;
+      border:1px solid var(--border);
+      border-radius:12px;
+      padding:10px 10px;
+      font-size:14px;
+      outline:none;
+      transition:border-color .2s ease, box-shadow .2s ease;
+      background:#fff;
+    }
+    input:focus{
+      border-color:rgba(59,130,246,0.45);
+      box-shadow:0 0 0 4px rgba(59,130,246,0.10);
+    }
+    .suffix{display:flex; align-items:center; gap:8px;}
+    .pill{
+      padding:9px 10px;
+      border-radius:12px;
+      border:1px solid var(--border);
+      color:var(--muted);
+      background:#fff;
+      font-size:13px;
+      font-weight:700;
+      min-width:56px;
+      text-align:center;
+      flex:0 0 auto;
+    }
+
+    /* Admin grid */
+    .grid-admin{
+      display:grid;
+      grid-template-columns:1.05fr 1.2fr;
+      gap:18px;
+      align-items:start;
+    }
+    @media (max-width:980px){ .grid-admin{grid-template-columns:1fr} }
+
+    .cost-list{display:flex;flex-direction:column;gap:10px;}
+    .cost-item{
+      display:grid;
+      grid-template-columns:1.2fr 0.8fr auto;
+      gap:10px;
+      align-items:center;
+    }
+    .iconbtn{
+      width:38px;height:38px;
+      border-radius:12px;
+      border:1px solid var(--border);
+      background:#fff;
+      cursor:pointer;
+      display:grid;
+      place-items:center;
+      color:var(--muted);
+      transition:transform .05s ease, box-shadow .2s ease, border-color .2s ease, background .2s ease;
+    }
+    .iconbtn:hover{
+      border-color:#d1d5db;
+      box-shadow:0 10px 24px rgba(15,23,42,0.06);
+      background:#fbfdff;
+    }
+    .iconbtn:active{transform:translateY(1px)}
+    .addbtn{
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      gap:10px;
+      width:100%;
+      padding:10px 12px;
+      border-radius:12px;
+      border:1px dashed #cbd5e1;
+      background:#fff;
+      cursor:pointer;
+      font-weight:800;
+      color:var(--muted);
+      transition:border-color .2s ease, box-shadow .2s ease, color .2s ease;
+      margin-top:10px;
+    }
+    .addbtn:hover{
+      border-color:rgba(59,130,246,0.45);
+      box-shadow:0 10px 24px rgba(15,23,42,0.06);
+      color:var(--text);
+    }
+
+    .importbtn{
+      width:100%;
+      padding:14px 12px;
+      border-radius:14px;
+      border:1px solid #cbd5e1;
+      background:#fff;
+      cursor:pointer;
+      font-weight:900;
+      letter-spacing:-0.01em;
+      transition:box-shadow .2s ease, border-color .2s ease, transform .05s ease, background .2s ease;
+    }
+    .importbtn:hover{
+      border-color:rgba(59,130,246,0.35);
+      box-shadow:var(--shadow2);
+      background:#fbfdff;
+    }
+    .importbtn:active{transform:translateY(1px)}
+    .orline{
+      margin:14px 0 2px;
+      text-align:center;
+      font-weight:800;
+      color:var(--muted2);
+      font-size:12px;
+      letter-spacing:0.02em;
+      text-transform:uppercase;
+    }
+
+    /* Admin preview */
+    .preview-title{
+      display:flex;
+      align-items:flex-end;
+      justify-content:space-between;
+      gap:10px;
+      margin-bottom:10px;
+    }
+    .preview-title h1{
+      margin:0;
+      font-size:16px;
+      letter-spacing:-0.02em;
+    }
+    .meta{
+      font-size:12px;
+      color:var(--muted2);
+      font-weight:700;
+    }
+    .preview-actions{display:flex; gap:10px; align-items:center;}
+    .btn{
+      border:1px solid var(--border);
+      background:#fff;
+      border-radius:12px;
+      padding:9px 10px;
+      font-weight:800;
+      cursor:pointer;
+      transition:box-shadow .2s ease, border-color .2s ease, background .2s ease, transform .05s ease;
+      color:var(--text);
+      font-size:13px;
+    }
+    .btn:hover{
+      border-color:#d1d5db;
+      box-shadow:0 10px 24px rgba(15,23,42,0.06);
+      background:#fbfdff;
+    }
+    .btn:active{transform:translateY(1px)}
+    .btn.secondary{
+      color:var(--muted);
+      font-weight:800;
+    }
+
+    .chart-wrap{height:320px; position:relative;}
+    @media(max-width:980px){ .chart-wrap{height:280px;} }
+
+    .legend{
+      margin-top:14px;
+      border-top:1px solid var(--border);
+      padding-top:12px;
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+    }
+    .legend-head{
+      display:grid;
+      grid-template-columns:1fr auto auto;
+      gap:10px;
+      font-size:12px;
+      color:var(--muted2);
+      font-weight:800;
+      letter-spacing:0.02em;
+      text-transform:uppercase;
+    }
+    .legend-row{
+      display:grid;
+      grid-template-columns:1fr auto auto;
+      gap:10px;
+      align-items:center;
+      padding:8px 10px;
+      border:1px solid var(--border);
+      border-radius:12px;
+      background:#fff;
+    }
+    .leg-left{display:flex; align-items:center; gap:10px; min-width:0;}
+    .swatch{width:10px;height:10px;border-radius:999px;border:1px solid rgba(0,0,0,0.06); flex:0 0 auto;}
+    .leg-name{
+      font-weight:900;
+      font-size:13px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .leg-amt,.leg-pct{font-weight:900;font-size:13px;}
+    .leg-pct{color:var(--muted); min-width:56px; text-align:right;}
+
+    .cost-card{
+      margin-top:14px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      padding:14px;
+      border-radius:14px;
+      border:1px solid var(--border);
+      background:linear-gradient(180deg,#ffffff 0%, #f8fbff 100%);
+      box-shadow:var(--shadow2);
+    }
+    .cost-card .label{
+      font-size:12px;
+      color:var(--muted2);
+      font-weight:900;
+      letter-spacing:0.02em;
+      text-transform:uppercase;
+    }
+    .cost-card .value{
+      font-size:18px;
+      font-weight:900;
+      letter-spacing:-0.02em;
+    }
+
+    /* Resident */
+    .hero{
+      padding:18px;
+      border-radius:var(--radius);
+      border:1px solid var(--border);
+      background:linear-gradient(180deg,#ffffff 0%, #f9fbff 100%);
+      box-shadow:var(--shadow2);
+    }
+    .hero h1{
+      margin:0 0 6px;
+      font-size:22px;
+      letter-spacing:-0.03em;
+    }
+    .hero p{margin:0;color:var(--muted);font-weight:700;line-height:1.45;}
+
+    .resident-grid{
+      display:grid;
+      grid-template-columns:1.3fr 0.9fr;
+      gap:18px;
+      margin-top:16px;
+      align-items:start;
+    }
+    @media(max-width:980px){ .resident-grid{grid-template-columns:1fr;} }
+
+    .stack{display:flex; flex-direction:column; gap:12px;}
+    .summary-title{
+      display:flex; align-items:baseline; justify-content:space-between; gap:10px;
+      margin-bottom:8px;
+    }
+    .summary-title .t{font-weight:900; letter-spacing:-0.02em;}
+    .badge{
+      font-size:12px;
+      font-weight:900;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid var(--border);
+      color:var(--muted);
+      background:#fff;
+      white-space:nowrap;
+    }
+    .badge.good{border-color:rgba(16,185,129,0.35); background:rgba(16,185,129,0.08); color:#065f46;}
+    .badge.warn{border-color:rgba(245,158,11,0.35); background:rgba(245,158,11,0.10); color:#7c2d12;}
+    .badge.neutral{border-color:#e5e7eb; background:#fff; color:var(--muted);}
+
+    .bullets{margin:0; padding-left:18px; color:var(--muted); font-weight:700; line-height:1.5;}
+    .kv{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:10px;
+    }
+    @media(max-width:520px){ .kv{grid-template-columns:1fr;} }
+    .kcard{
+      border:1px solid var(--border);
+      border-radius:14px;
+      padding:12px;
+      background:#fff;
+      box-shadow:var(--shadow2);
+    }
+    .klabel{
+      font-size:12px;
+      color:var(--muted2);
+      font-weight:900;
+      text-transform:uppercase;
+      letter-spacing:0.02em;
+      margin-bottom:6px;
+    }
+    .kvalue{
+      font-weight:900;
+      letter-spacing:-0.02em;
+      font-size:16px;
+    }
+    .khelp{
+      margin-top:6px;
+      font-size:12px;
+      color:var(--muted2);
+      font-weight:700;
+      line-height:1.35;
+    }
+
+    .resident-chart-wrap{height:320px; position:relative;}
+    .category-cards{display:grid; grid-template-columns:1fr; gap:10px; margin-top:12px;}
+    .cat-card{
+      border:1px solid var(--border);
+      border-radius:14px;
+      padding:12px;
+      background:#fff;
+      box-shadow:var(--shadow2);
+      display:flex;
+      gap:12px;
+      align-items:flex-start;
+    }
+    .cat-dot{width:12px;height:12px;border-radius:999px;margin-top:4px;border:1px solid rgba(0,0,0,0.06); flex:0 0 auto;}
+    .cat-body{width:100%;}
+    .cat-top{
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:10px;
+    }
+    .cat-name{font-weight:900; letter-spacing:-0.02em;}
+    .cat-right{
+      display:flex; gap:8px; align-items:center;
+    }
+    .cat-amt{font-weight:900; white-space:nowrap;}
+    .cat-pct{
+      font-size:12px;
+      font-weight:900;
+      color:var(--muted);
+      white-space:nowrap;
+    }
+    .bar{
+      margin-top:10px;
+      height:8px;
+      background:#f1f5f9;
+      border-radius:999px;
+      overflow:hidden;
+      border:1px solid #e2e8f0;
+    }
+    .bar > div{
+      height:100%;
+      width:0%;
+      border-radius:999px;
+      transition:width .35s ease;
+    }
+    .cat-desc{
+      margin:8px 0 0;
+      font-size:13px;
+      color:var(--muted);
+      font-weight:700;
+      line-height:1.4;
+    }
+
+    .bench-grid{
+      display:grid;
+      grid-template-columns:1fr;
+      gap:12px;
+    }
+    .mini-chart{height:200px; position:relative;}
+    .fineprint{margin-top:10px; font-size:12px; color:var(--muted2); font-weight:700;}
+    .bench-note{
+      margin-top:10px;
+      padding:10px 12px;
+      border-radius:14px;
+      border:1px solid var(--border);
+      background:linear-gradient(180deg,#ffffff 0%, #fbfdff 100%);
+      color:var(--muted);
+      font-weight:700;
+      line-height:1.45;
+      font-size:13px;
+    }
+
+    /* Report (print/PDF) */
+    .report{
+      display:none;
+      padding:24px;
+      font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+      color:#0f172a;
+    }
+    .report h1{margin:0 0 6px; font-size:22px; letter-spacing:-0.03em;}
+    .report p{margin:0 0 14px; color:#475569; font-weight:600;}
+    .report-grid{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:16px;
+      align-items:start;
+    }
+    .report-card{
+      border:1px solid #e5e7eb;
+      border-radius:14px;
+      padding:14px;
+    }
+    .report-kv{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:10px;
+      margin-top:10px;
+    }
+    .report-kv .box{
+      border:1px solid #e5e7eb;
+      border-radius:12px;
+      padding:10px;
+      background:#fff;
+    }
+    .report-kv .lab{
+      font-size:12px;
+      color:#64748b;
+      font-weight:800;
+      text-transform:uppercase;
+      letter-spacing:0.02em;
+    }
+    .report-kv .val{
+      font-size:16px;
+      font-weight:900;
+      margin-top:6px;
+    }
+    .report-img{
+      width:100%;
+      border:1px solid #e5e7eb;
+      border-radius:14px;
+      margin-top:10px;
+    }
+    @media print{
+      body > * { display:none !important; }
+      .report{ display:block !important; }
+      @page{ margin:14mm; }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- TOP NAV -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="logo">
+        <div class="mark" aria-hidden="true"></div>
+        <div>Felleskost Visualizer</div>
+      </div>
+      <nav class="tabs" aria-label="Navigasjon">
+        <button class="tabbtn active" data-view="admin">Styrets Oversikt</button>
+        <button class="tabbtn" data-view="resident">Beboers Oversikt</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- ADMIN -->
+    <section class="view active" id="view-admin">
+      <div class="grid-admin">
+
+        <!-- Left: Configuration -->
+        <div class="card soft">
+          <h2 style="margin:0 0 10px; font-size:14px; letter-spacing:-0.01em;">Konfigurasjon</h2>
+
+          <div class="section-title" style="margin-top:0;">Importer årsregnskap</div>
+          <button class="importbtn" type="button">Importer Årsregnskap (PDF)</button>
+          <div class="help">Vi analyserer og foreslår automatisk kostnadsfordeling</div>
+
+          <div class="orline">eller fyll inn manuelt</div>
+          <div class="divider"></div>
+
+          <div class="section-title">Total felleskostnad per enhet</div>
+          <div class="suffix">
+            <input id="totalInput" type="number" min="0" step="50" value="5000" />
+            <div class="pill">NOK</div>
+          </div>
+
+          <div class="section-title">Fordeling av kostnader</div>
+          <div class="cost-list" id="costList"></div>
+          <button class="addbtn" id="addCategoryBtn" type="button">+ Legg til kategori</button>
+
+          <div class="divider"></div>
+
+          <!-- Sales/board-leader utilities (C) -->
+          <div class="section-title">Styreverktøy</div>
+          <div class="help" style="margin-bottom:10px;">
+            Klar for Vibbo, e-post eller presentasjon. Eksporter graf eller generer styrepresentasjon (PDF).
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn" id="exportPngBtn" type="button">Eksporter graf (PNG)</button>
+            <button class="btn secondary" id="exportPdfBtn" type="button">Generer styrepresentasjon (PDF)</button>
+            <button class="btn secondary" id="copyVibboBtn" type="button">Kopier Vibbo-tekst</button>
+          </div>
+          <div class="help" id="copyHint" style="margin-top:10px; display:none;">
+            Tekst kopiert til utklippstavle.
+          </div>
+        </div>
+
+        <!-- Right: Live preview -->
+        <div class="card">
+          <div class="preview-title">
+            <h1>Fordeling av Felleskostnader</h1>
+            <div class="preview-actions">
+              <div class="meta" id="sumMeta">Oppdatert nå</div>
+            </div>
+          </div>
+
+          <div class="chart-wrap">
+            <canvas id="adminChart"></canvas>
+          </div>
+
+          <div class="legend">
+            <div class="legend-head">
+              <div>Kategori</div>
+              <div style="text-align:right;">Beløp</div>
+              <div style="text-align:right;">Andel</div>
+            </div>
+            <div id="legendRows"></div>
+          </div>
+
+          <div class="cost-card" aria-live="polite">
+            <div>
+              <div class="label">Kostnad per enhet</div>
+              <div class="help" style="margin:6px 0 0;">Per måned</div>
+            </div>
+            <div class="value" id="totalCardValue">5 000 kr</div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- RESIDENT -->
+    <section class="view" id="view-resident">
+      <div class="hero">
+        <h1>Hva går felleskostnaden din til?</h1>
+        <p id="residentSubtext">Her ser du hvordan dine 5 000 kr fordeles hver måned.</p>
+      </div>
+
+      <div class="resident-grid">
+        <!-- Left stack: summary + pie + categories -->
+        <div class="stack">
+          <!-- Summary / insights -->
+          <div class="card">
+            <div class="summary-title">
+              <div class="t">Oppsummert</div>
+              <div class="badge neutral" id="overallBadge">Oversikt</div>
+            </div>
+            <ul class="bullets" id="summaryBullets"></ul>
+          </div>
+
+          <!-- Resident chart -->
+          <div class="card">
+            <div class="preview-title">
+              <h1 style="font-size:16px;">Fordeling</h1>
+              <div class="meta">Per måned</div>
+            </div>
+            <div class="resident-chart-wrap">
+              <canvas id="residentChart"></canvas>
+            </div>
+            <div class="category-cards" id="residentCards"></div>
+          </div>
+
+        </div>
+
+        <!-- Right: benchmark + key metrics + trend -->
+        <div class="stack">
+          <!-- Key metrics -->
+          <div class="card">
+            <div class="summary-title">
+              <div class="t">Nøkkeltall</div>
+              <div class="badge neutral" id="costLevelBadge">Nivå</div>
+            </div>
+
+            <div class="kv">
+              <div class="kcard">
+                <div class="klabel">Total per måned</div>
+                <div class="kvalue" id="kvTotal">5 000 kr</div>
+                <div class="khelp">Felleskostnad per enhet, per måned.</div>
+              </div>
+              <div class="kcard">
+                <div class="klabel">Største kostnadspost</div>
+                <div class="kvalue" id="kvTopCat">Vedlikehold</div>
+                <div class="khelp" id="kvTopHelp">Utgjør en stor del av totalen.</div>
+              </div>
+              <div class="kcard">
+                <div class="klabel">Drift + vedlikehold</div>
+                <div class="kvalue" id="kvOps">—</div>
+                <div class="khelp">Sum av typiske drifts- og vedlikeholdsposter.</div>
+              </div>
+              <div class="kcard">
+                <div class="klabel">Administrasjon</div>
+                <div class="kvalue" id="kvAdmin">—</div>
+                <div class="khelp">Forretningsfører og tilsvarende.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Benchmark -->
+          <div class="card">
+            <div class="summary-title">
+              <div class="t">Gjennomsnitt i lignende borettslag</div>
+              <div class="badge neutral">Eksempeldata</div>
+            </div>
+
+            <div class="mini-chart">
+              <canvas id="benchDistChart"></canvas>
+            </div>
+
+            <div class="bench-note" id="benchNote">
+              Basert på anonymiserte data fra lignende borettslag.
+            </div>
+            <div class="fineprint">Basert på anonymiserte data fra lignende borettslag.</div>
+          </div>
+
+          <!-- Trend over time (mock) -->
+          <div class="card">
+            <div class="summary-title">
+              <div class="t">Utvikling over tid</div>
+              <div class="badge neutral">Siste 36 mnd (eksempel)</div>
+            </div>
+            <div style="height:220px; position:relative;">
+              <canvas id="trendChart"></canvas>
+            </div>
+            <div class="help">
+              Dette er eksempeldata for å illustrere trend og stabilitet over tid.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- PRINT / PDF REPORT -->
+  <section class="report" id="report">
+    <h1>Styrepresentasjon – Felleskostnader</h1>
+    <p id="reportSubtitle">Oppsummering av kostnadsfordeling og nøkkeltall (per enhet, per måned).</p>
+
+    <div class="report-grid">
+      <div class="report-card">
+        <div style="font-weight:900; letter-spacing:-0.02em;">Fordeling</div>
+        <img id="reportPie" class="report-img" alt="Kakediagram" />
+      </div>
+
+      <div class="report-card">
+        <div style="font-weight:900; letter-spacing:-0.02em;">Nøkkeltall</div>
+        <div class="report-kv">
+          <div class="box">
+            <div class="lab">Total per måned</div>
+            <div class="val" id="reportTotal">—</div>
+          </div>
+          <div class="box">
+            <div class="lab">Største post</div>
+            <div class="val" id="reportTop">—</div>
+          </div>
+          <div class="box">
+            <div class="lab">Drift + vedlikehold</div>
+            <div class="val" id="reportOps">—</div>
+          </div>
+          <div class="box">
+            <div class="lab">Administrasjon</div>
+            <div class="val" id="reportAdmin">—</div>
+          </div>
+        </div>
+
+        <div style="margin-top:12px; font-weight:900; letter-spacing:-0.02em;">Benchmark (eksempel)</div>
+        <img id="reportBench" class="report-img" alt="Benchmark" />
+      </div>
+    </div>
+
+    <div style="margin-top:14px; color:#64748b; font-weight:600; font-size:12px;">
+      Merk: Benchmark- og trendgrafer kan være eksempeldata i demo.
+    </div>
+  </section>
+
+<script>
+  // ---------------------------
+  // State
+  // ---------------------------
+  const DEFAULT_ROWS = [
+    { name: "Strøm", amount: 900 },
+    { name: "Vaktmester", amount: 850 },
+    { name: "Internett", amount: 350 },
+    { name: "Varmtvann", amount: 650 },
+    { name: "Forretningsfører", amount: 450 },
+    { name: "Vedlikehold", amount: 800 },
+  ];
+
+  const state = {
+    total: 5000,
+    rows: structuredClone(DEFAULT_ROWS),
+  };
+
+  // Basic explanations (placeholder, but credible)
+  const EXPLANATIONS = {
+    "Strøm": "Dekker strøm i fellesarealer, heis og belysning.",
+    "Vaktmester": "Daglig drift, tilsyn og mindre oppgaver i fellesområder.",
+    "Internett": "Felles internettavtale for bygget eller anlegget.",
+    "Varmtvann": "Oppvarming av tappevann og felles tekniske anlegg.",
+    "Forretningsfører": "Administrasjon, regnskap og forvaltning av borettslaget.",
+    "Vedlikehold": "Løpende vedlikehold og avsetning til fremtidige tiltak.",
+  };
+
+  // ---------------------------
+  // Palette (muted, calm)
+  // ---------------------------
+  function hashString(str){
+    let h = 2166136261;
+    for (let i=0;i<str.length;i++){
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+  function colorFor(label){
+    const h = hashString(label) % 360;
+    const hue = (h * 0.62 + 205) % 360; // bias toward calm blues
+    const sat = 38;
+    const light = 66;
+    return `hsl(${hue} ${sat}% ${light}%)`;
+  }
+  function borderFor(label){
+    const h = hashString(label) % 360;
+    const hue = (h * 0.62 + 205) % 360;
+    const sat = 38;
+    const light = 52;
+    return `hsl(${hue} ${sat}% ${light}%)`;
+  }
+
+  // ---------------------------
+  // Formatting
+  // ---------------------------
+  function formatNOK(n){
+    const rounded = Math.round(Number(n) || 0);
+    return rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  }
+  function formatNOKWithKr(n){ return `${formatNOK(n)} kr`; }
+  function clampNonNegative(x){
+    x = Number(x);
+    if (!Number.isFinite(x)) return 0;
+    return Math.max(0, x);
+  }
+
+  // ---------------------------
+  // DOM
+  // ---------------------------
+  const totalInput = document.getElementById("totalInput");
+  const costList = document.getElementById("costList");
+  const addCategoryBtn = document.getElementById("addCategoryBtn");
+  const legendRows = document.getElementById("legendRows");
+  const totalCardValue = document.getElementById("totalCardValue");
+  const residentSubtext = document.getElementById("residentSubtext");
+  const residentCards = document.getElementById("residentCards");
+  const sumMeta = document.getElementById("sumMeta");
+
+  // Resident insight DOM
+  const summaryBullets = document.getElementById("summaryBullets");
+  const overallBadge = document.getElementById("overallBadge");
+  const costLevelBadge = document.getElementById("costLevelBadge");
+  const kvTotal = document.getElementById("kvTotal");
+  const kvTopCat = document.getElementById("kvTopCat");
+  const kvTopHelp = document.getElementById("kvTopHelp");
+  const kvOps = document.getElementById("kvOps");
+  const kvAdmin = document.getElementById("kvAdmin");
+  const benchNote = document.getElementById("benchNote");
+
+  // Admin utility buttons
+  const exportPngBtn = document.getElementById("exportPngBtn");
+  const exportPdfBtn = document.getElementById("exportPdfBtn");
+  const copyVibboBtn = document.getElementById("copyVibboBtn");
+  const copyHint = document.getElementById("copyHint");
+
+  // Tabs
+  const tabButtons = document.querySelectorAll(".tabbtn");
+  const viewAdmin = document.getElementById("view-admin");
+  const viewResident = document.getElementById("view-resident");
+
+  // Report elements
+  const reportPie = document.getElementById("reportPie");
+  const reportBench = document.getElementById("reportBench");
+  const reportTotal = document.getElementById("reportTotal");
+  const reportTop = document.getElementById("reportTop");
+  const reportOps = document.getElementById("reportOps");
+  const reportAdmin = document.getElementById("reportAdmin");
+
+  // ---------------------------
+  // Computation
+  // ---------------------------
+  function computeNormalizedAmounts(){
+    const total = clampNonNegative(state.total);
+    const raw = state.rows.map(r => clampNonNegative(r.amount));
+    const rawSum = raw.reduce((a,c)=>a+c,0);
+
+    if (total === 0) return raw.map(()=>0);
+    if (rawSum <= 0){
+      const even = total / Math.max(1, raw.length);
+      return raw.map(()=>even);
+    }
+
+    const scaled = raw.map(v => (v / rawSum) * total);
+    const rounded = scaled.map(v => Math.round(v));
+    const drift = total - rounded.reduce((a,c)=>a+c,0);
+    if (rounded.length > 0) rounded[rounded.length - 1] += drift;
+
+    return rounded.map(v => Math.max(0, v));
+  }
+
+  function topCategory(labels, values){
+    let idx = 0;
+    for (let i=1;i<values.length;i++){
+      if ((values[i]||0) > (values[idx]||0)) idx = i;
+    }
+    return { label: labels[idx] || "—", value: values[idx] || 0, idx };
+  }
+
+  // Groups for insights
+  function getGroupSums(labels, values){
+    const map = Object.fromEntries(labels.map((l,i)=>[l, values[i]||0]));
+    const ops = (map["Vaktmester"]||0) + (map["Vedlikehold"]||0) + (map["Strøm"]||0);
+    const admin = (map["Forretningsfører"]||0);
+    const services = (map["Internett"]||0) + (map["Varmtvann"]||0);
+    return { ops, admin, services };
+  }
+
+  // ---------------------------
+  // Charts
+  // ---------------------------
+  let adminChart, residentChart, benchDistChart, trendChart;
+
+  function buildPieConfig(labels, data){
+    const bg = labels.map(colorFor);
+    const b = labels.map(borderFor);
+
+    return {
+      type: "pie",
+      data: {
+        labels,
+        datasets: [{
+          data,
+          backgroundColor: bg,
+          borderColor: b,
+          borderWidth: 1,
+          hoverOffset: 6,
+        }]
+      },
+      options: {
+        responsive:true,
+        maintainAspectRatio:false,
+        animation:{ duration:450, easing:"easeOutQuart" },
+        plugins:{
+          legend:{ display:false },
+          tooltip:{
+            callbacks:{
+              label:(ctx)=>{
+                const val = ctx.parsed;
+                const total = ctx.dataset.data.reduce((a,c)=>a+c,0) || 1;
+                const pct = Math.round((val/total)*100);
+                return ` ${ctx.label}: ${formatNOKWithKr(val)} (${pct}%)`;
+              }
+            }
+          }
+        }
+      }
+    };
+  }
+
+  function initCharts(){
+    const labels = state.rows.map(r => r.name);
+    const data = computeNormalizedAmounts();
+
+    adminChart = new Chart(document.getElementById("adminChart"), buildPieConfig(labels, data));
+    residentChart = new Chart(document.getElementById("residentChart"), buildPieConfig(labels, data));
+
+    // Benchmark distribution (mock but realistic)
+    const benchLabels = ["Strøm", "Vedlikehold", "Vaktmester", "Forretningsfører", "Varmtvann", "Internett"];
+    const benchData = [820, 930, 760, 420, 610, 310];
+    benchDistChart = new Chart(document.getElementById("benchDistChart"), buildPieConfig(benchLabels, benchData));
+
+    // Trend line (mock series around current total)
+    trendChart = new Chart(document.getElementById("trendChart"), {
+      type: "line",
+      data: {
+        labels: buildMonthLabels(36),
+        datasets: [{
+          label: "Felleskostnad per enhet",
+          data: buildTrendSeries(36, state.total),
+          borderColor: "rgba(59,130,246,0.55)",
+          backgroundColor: "rgba(59,130,246,0.10)",
+          fill: true,
+          tension: 0.25,
+          pointRadius: 0,
+          borderWidth: 2,
+        }]
+      },
+      options: {
+        responsive:true,
+        maintainAspectRatio:false,
+        animation:{ duration:450, easing:"easeOutQuart" },
+        plugins:{ legend:{ display:false }, tooltip:{ enabled:true } },
+        scales: {
+          x: {
+            grid: { display:false },
+            ticks: { maxTicksLimit: 6, color: "#64748b", font: { weight: 700 } }
+          },
+          y: {
+            grid: { color: "rgba(148,163,184,0.18)" },
+            ticks: {
+              color: "#64748b",
+              font: { weight: 700 },
+              callback: (v)=> `${formatNOK(v)}`
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function updateCharts(){
+    const labels = state.rows.map(r => r.name);
+    const data = computeNormalizedAmounts();
+
+    [adminChart, residentChart].forEach(ch => {
+      ch.data.labels = labels;
+      ch.data.datasets[0].data = data;
+      ch.data.datasets[0].backgroundColor = labels.map(colorFor);
+      ch.data.datasets[0].borderColor = labels.map(borderFor);
+      ch.update();
+    });
+
+    // Update trend to stay "near" new total (still example)
+    trendChart.data.datasets[0].data = buildTrendSeries(36, state.total);
+    trendChart.update();
+  }
+
+  function buildMonthLabels(n){
+    // Labels: "M-35 ... M0" (simple, calm)
+    const arr = [];
+    for (let i=n-1;i>=0;i--){
+      arr.push(i===0 ? "Nå" : `-${i} mnd`);
+    }
+    return arr.reverse();
+  }
+
+  function buildTrendSeries(n, base){
+    const arr = [];
+    // gentle drift + small noise, deterministic-ish from base
+    let v = Math.max(0, base);
+    const seed = (hashString(String(base)) % 997) / 997;
+    for (let i=0;i<n;i++){
+      const drift = (i - n/2) * (base * 0.0006); // very gentle
+      const noise = (Math.sin((i+1)*0.7 + seed*10) + Math.cos((i+1)*0.23)) * (base * 0.01);
+      const seasonal = Math.sin((i+1)*0.52) * (base * 0.006);
+      const val = Math.max(0, Math.round(base + drift + noise + seasonal));
+      arr.push(val);
+    }
+    return arr;
+  }
+
+  // ---------------------------
+  // Rendering
+  // ---------------------------
+  function renderCostRows(){
+    costList.innerHTML = "";
+    state.rows.forEach((r, idx) => {
+      const item = document.createElement("div");
+      item.className = "cost-item";
+
+      const nameInput = document.createElement("input");
+      nameInput.type = "text";
+      nameInput.value = r.name;
+      nameInput.placeholder = "Kategori";
+      nameInput.addEventListener("input", () => {
+        state.rows[idx].name = nameInput.value.trim() || "Uten navn";
+        scheduleRefresh();
+      });
+
+      const amtInput = document.createElement("input");
+      amtInput.type = "number";
+      amtInput.min = "0";
+      amtInput.step = "50";
+      amtInput.value = r.amount;
+      amtInput.placeholder = "Beløp";
+      amtInput.addEventListener("input", () => {
+        state.rows[idx].amount = clampNonNegative(amtInput.value);
+        scheduleRefresh();
+      });
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "iconbtn";
+      removeBtn.title = "Fjern";
+      removeBtn.innerHTML = "✕";
+      removeBtn.addEventListener("click", () => {
+        state.rows.splice(idx, 1);
+        renderCostRows();
+        scheduleRefresh();
+      });
+
+      item.appendChild(nameInput);
+      item.appendChild(amtInput);
+      item.appendChild(removeBtn);
+      costList.appendChild(item);
+    });
+  }
+
+  function renderLegendAndResident(){
+    const labels = state.rows.map(r => r.name);
+    const values = computeNormalizedAmounts();
+    const total = clampNonNegative(state.total) || 1;
+
+    // Admin legend
+    legendRows.innerHTML = "";
+    labels.forEach((label, i) => {
+      const val = values[i] || 0;
+      const pct = Math.round((val / total) * 100);
+
+      const row = document.createElement("div");
+      row.className = "legend-row";
+
+      const left = document.createElement("div");
+      left.className = "leg-left";
+
+      const sw = document.createElement("div");
+      sw.className = "swatch";
+      sw.style.background = colorFor(label);
+
+      const name = document.createElement("div");
+      name.className = "leg-name";
+      name.textContent = label;
+
+      left.appendChild(sw);
+      left.appendChild(name);
+
+      const amt = document.createElement("div");
+      amt.className = "leg-amt";
+      amt.style.textAlign = "right";
+      amt.textContent = formatNOKWithKr(val);
+
+      const pc = document.createElement("div");
+      pc.className = "leg-pct";
+      pc.textContent = `${pct}%`;
+
+      row.appendChild(left);
+      row.appendChild(amt);
+      row.appendChild(pc);
+      legendRows.appendChild(row);
+    });
+
+    // Totals
+    totalCardValue.textContent = `${formatNOK(state.total)} kr`;
+    residentSubtext.textContent = `Her ser du hvordan dine ${formatNOK(state.total)} kr fordeles hver måned.`;
+
+    // Resident category cards (richer)
+    residentCards.innerHTML = "";
+    labels.forEach((label, i) => {
+      const val = values[i] || 0;
+      const pct = Math.round((val / total) * 100);
+
+      // benchmark share (example) – map by label if exists
+      const benchShareMap = {
+        "Strøm": 820, "Vedlikehold": 930, "Vaktmester": 760, "Forretningsfører": 420, "Varmtvann": 610, "Internett": 310
+      };
+      const benchTotal = Object.values(benchShareMap).reduce((a,c)=>a+c,0) || 1;
+      const benchVal = benchShareMap[label] ?? null;
+      const benchPct = benchVal === null ? null : Math.round((benchVal/benchTotal) * 100);
+
+      // badge logic
+      let badgeText = "omtrent som snittet";
+      let badgeClass = "neutral";
+      if (benchPct !== null){
+        const diff = pct - benchPct;
+        if (diff >= 4){ badgeText = "over snittet"; badgeClass = "warn"; }
+        else if (diff <= -4){ badgeText = "under snittet"; badgeClass = "good"; }
+      }
+
+      const card = document.createElement("div");
+      card.className = "cat-card";
+
+      const dot = document.createElement("div");
+      dot.className = "cat-dot";
+      dot.style.background = colorFor(label);
+
+      const body = document.createElement("div");
+      body.className = "cat-body";
+
+      const top = document.createElement("div");
+      top.className = "cat-top";
+
+      const name = document.createElement("div");
+      name.className = "cat-name";
+      name.textContent = label;
+
+      const right = document.createElement("div");
+      right.className = "cat-right";
+
+      const amt = document.createElement("div");
+      amt.className = "cat-amt";
+      amt.textContent = formatNOKWithKr(val);
+
+      const pctEl = document.createElement("div");
+      pctEl.className = "cat-pct";
+      pctEl.textContent = `${pct}%`;
+
+      const badge = document.createElement("div");
+      badge.className = `badge ${badgeClass}`;
+      badge.textContent = badgeText;
+
+      right.appendChild(amt);
+      right.appendChild(pctEl);
+      right.appendChild(badge);
+
+      top.appendChild(name);
+      top.appendChild(right);
+
+      const bar = document.createElement("div");
+      bar.className = "bar";
+      const barFill = document.createElement("div");
+      barFill.style.background = colorFor(label);
+      barFill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+      bar.appendChild(barFill);
+
+      const desc = document.createElement("p");
+      desc.className = "cat-desc";
+      desc.textContent = EXPLANATIONS[label] || "Eksempeltekst som forklarer hva denne posten dekker i praksis.";
+
+      body.appendChild(top);
+      body.appendChild(bar);
+      body.appendChild(desc);
+
+      card.appendChild(dot);
+      card.appendChild(body);
+      residentCards.appendChild(card);
+    });
+
+    // Insights (summary + key metrics + benchmark note)
+    renderResidentInsights(labels, values);
+
+    // Update print report numbers
+    updateReportNumbers(labels, values);
+
+    // Small meta timestamp
+    touchMeta();
+  }
+
+  function renderResidentInsights(labels, values){
+    const total = clampNonNegative(state.total) || 1;
+
+    // Top category
+    const top = topCategory(labels, values);
+    const topPct = Math.round((top.value / total) * 100);
+
+    // Group sums (rough categories)
+    const { ops, admin, services } = getGroupSums(labels, values);
+    const opsPct = Math.round((ops/total)*100);
+    const adminPct = Math.round((admin/total)*100);
+    const servicesPct = Math.round((services/total)*100);
+
+    // Benchmark (example): avg cost 4750
+    const avgCost = 4750;
+    const diff = state.total - avgCost;
+    const diffPct = Math.round((diff / avgCost) * 100);
+
+    // Badges
+    kvTotal.textContent = formatNOKWithKr(state.total);
+    kvTopCat.textContent = top.label;
+    kvTopHelp.textContent = `Utgjør ca. ${topPct}% av totalen.`;
+
+    kvOps.textContent = `${formatNOKWithKr(ops)} (${opsPct}%)`;
+    kvAdmin.textContent = `${formatNOKWithKr(admin)} (${adminPct}%)`;
+
+    // cost level badge
+    if (Math.abs(diffPct) <= 5){
+      costLevelBadge.className = "badge good";
+      costLevelBadge.textContent = "Stabilt nivå";
+    } else if (diffPct > 5){
+      costLevelBadge.className = "badge warn";
+      costLevelBadge.textContent = "Noe høyere";
+    } else {
+      costLevelBadge.className = "badge good";
+      costLevelBadge.textContent = "Noe lavere";
+    }
+
+    // overall badge
+    if (opsPct >= 55 && adminPct <= 15){
+      overallBadge.className = "badge good";
+      overallBadge.textContent = "Trygg fordeling";
+    } else if (adminPct >= 18){
+      overallBadge.className = "badge warn";
+      overallBadge.textContent = "Sjekk administrasjon";
+    } else {
+      overallBadge.className = "badge neutral";
+      overallBadge.textContent = "Oversikt";
+    }
+
+    // Summary bullets
+    summaryBullets.innerHTML = "";
+    const items = [
+      `Største kostnadspost er <strong>${top.label}</strong> (${topPct}% / ${formatNOKWithKr(top.value)}).`,
+      `<strong>Drift + vedlikehold</strong> utgjør ca. ${opsPct}% (${formatNOKWithKr(ops)}).`,
+      `<strong>Administrasjon</strong> utgjør ca. ${adminPct}% (${formatNOKWithKr(admin)}).`,
+      `<strong>Felles tjenester</strong> (internett/varmtvann) utgjør ca. ${servicesPct}% (${formatNOKWithKr(services)}).`,
+    ];
+
+    // Benchmark sentence
+    if (Math.abs(diffPct) <= 5){
+      items.push(`Totalt ligger du omtrent på gjennomsnittet (ca. ${avgCost} kr).`);
+    } else if (diffPct > 5){
+      items.push(`Totalt ligger du ca. ${diffPct}% over gjennomsnittet (ca. ${avgCost} kr).`);
+    } else {
+      items.push(`Totalt ligger du ca. ${Math.abs(diffPct)}% under gjennomsnittet (ca. ${avgCost} kr).`);
+    }
+
+    items.forEach(t=>{
+      const li = document.createElement("li");
+      li.innerHTML = t;
+      summaryBullets.appendChild(li);
+    });
+
+    // Benchmark note (more "styreleder-salg" vibe)
+    const driver = top.label;
+    const driverText = diffPct > 5
+      ? `Hoveddriver kan være høyere andel til ${driver} (eller bevisst avsetning).`
+      : `Fordelingen ser balansert ut, med ${driver} som største post.`;
+    benchNote.textContent = `Eksempel: Gjennomsnittlig nivå er 4 750 kr. ${driverText}`;
+  }
+
+  // ---------------------------
+  // Meta timestamp
+  // ---------------------------
+  function touchMeta(){
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2,"0");
+    const mm = String(now.getMinutes()).padStart(2,"0");
+    sumMeta.textContent = `Oppdatert ${hh}:${mm}`;
+  }
+
+  // ---------------------------
+  // Tabs
+  // ---------------------------
+  function setActiveView(view){
+    tabButtons.forEach(b => b.classList.toggle("active", b.dataset.view === view));
+    viewAdmin.classList.toggle("active", view === "admin");
+    viewResident.classList.toggle("active", view === "resident");
+    setTimeout(()=>{
+      [adminChart, residentChart, benchDistChart, trendChart].forEach(ch => ch?.resize());
+    }, 140);
+  }
+  tabButtons.forEach(btn => btn.addEventListener("click", () => setActiveView(btn.dataset.view)));
+
+  // ---------------------------
+  // Debounced refresh
+  // ---------------------------
+  let raf = null;
+  function scheduleRefresh(){
+    if (raf) cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(()=>{
+      raf = null;
+      updateCharts();
+      renderLegendAndResident();
+    });
+  }
+
+  // ---------------------------
+  // Admin events
+  // ---------------------------
+  totalInput.addEventListener("input", () => {
+    state.total = clampNonNegative(totalInput.value);
+    scheduleRefresh();
+  });
+
+  addCategoryBtn.addEventListener("click", () => {
+    state.rows.push({ name: "Ny kategori", amount: 250 });
+    renderCostRows();
+    scheduleRefresh();
+  });
+
+  // ---------------------------
+  // Export utilities (C)
+  // ---------------------------
+  exportPngBtn.addEventListener("click", () => {
+    const canvas = document.getElementById("adminChart");
+    const link = document.createElement("a");
+    link.download = "felleskost_fordeling.png";
+    link.href = canvas.toDataURL("image/png", 1.0);
+    link.click();
+  });
+
+  copyVibboBtn.addEventListener("click", async () => {
+    const labels = state.rows.map(r=>r.name);
+    const values = computeNormalizedAmounts();
+    const total = clampNonNegative(state.total) || 1;
+
+    // Build a short Vibbo-ready text (professional, calm)
+    const top = topCategory(labels, values);
+    const topPct = Math.round((top.value/total)*100);
+
+    const lines = [];
+    lines.push("**Informasjon om felleskostnader (per enhet, per måned)**");
+    lines.push(`Totalt: **${formatNOKWithKr(state.total)}**`);
+    lines.push("");
+    lines.push("Fordeling:");
+    labels.forEach((l,i)=>{
+      const v = values[i]||0;
+      const pct = Math.round((v/total)*100);
+      lines.push(`- ${l}: ${formatNOKWithKr(v)} (${pct}%)`);
+    });
+    lines.push("");
+    lines.push(`Største kostnadspost: **${top.label}** (${topPct}%).`);
+    lines.push("");
+    lines.push("_NB: Dette er en forenklet visualisering for å øke transparens og forståelse._");
+
+    const text = lines.join("\n");
+    try{
+      await navigator.clipboard.writeText(text);
+      copyHint.style.display = "block";
+      setTimeout(()=> copyHint.style.display = "none", 1800);
+    }catch(e){
+      // Fallback
+      prompt("Kopier teksten:", text);
+    }
+  });
+
+  exportPdfBtn.addEventListener("click", () => {
+    // Prepare report images (use existing chart canvases)
+    const pieCanvas = document.getElementById("adminChart");
+    const benchCanvas = document.getElementById("benchDistChart");
+
+    reportPie.src = pieCanvas.toDataURL("image/png", 1.0);
+    reportBench.src = benchCanvas.toDataURL("image/png", 1.0);
+
+    // Trigger print dialog (user can "Save as PDF")
+    window.print();
+  });
+
+  function updateReportNumbers(labels, values){
+    const total = clampNonNegative(state.total) || 1;
+    const top = topCategory(labels, values);
+    const { ops, admin } = getGroupSums(labels, values);
+
+    reportTotal.textContent = formatNOKWithKr(state.total);
+    reportTop.textContent = `${top.label} (${formatNOKWithKr(top.value)})`;
+    reportOps.textContent = formatNOKWithKr(ops);
+    reportAdmin.textContent = formatNOKWithKr(admin);
+  }
+
+  // ---------------------------
+  // Boot
+  // ---------------------------
+  function renderCostRows(){
+    costList.innerHTML = "";
+    state.rows.forEach((r, idx) => {
+      const item = document.createElement("div");
+      item.className = "cost-item";
+
+      const nameInput = document.createElement("input");
+      nameInput.type = "text";
+      nameInput.value = r.name;
+      nameInput.placeholder = "Kategori";
+      nameInput.addEventListener("input", () => {
+        state.rows[idx].name = nameInput.value.trim() || "Uten navn";
+        scheduleRefresh();
+      });
+
+      const amtInput = document.createElement("input");
+      amtInput.type = "number";
+      amtInput.min = "0";
+      amtInput.step = "50";
+      amtInput.value = r.amount;
+      amtInput.placeholder = "Beløp";
+      amtInput.addEventListener("input", () => {
+        state.rows[idx].amount = clampNonNegative(amtInput.value);
+        scheduleRefresh();
+      });
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "iconbtn";
+      removeBtn.title = "Fjern";
+      removeBtn.innerHTML = "✕";
+      removeBtn.addEventListener("click", () => {
+        state.rows.splice(idx, 1);
+        renderCostRows();
+        scheduleRefresh();
+      });
+
+      item.appendChild(nameInput);
+      item.appendChild(amtInput);
+      item.appendChild(removeBtn);
+      costList.appendChild(item);
+    });
+  }
+
+  function init(){
+    totalInput.value = state.total;
+    renderCostRows();
+    initCharts();
+    renderLegendAndResident();
+    touchMeta();
+  }
+
+  init();
+</script>
+</body>
+</html>
